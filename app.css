@@ -283,3 +283,4 @@ hr { border: 0; border-top: 0.5px solid var(--sep); margin: 20px 0; }
   -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   box-shadow: 0 8px 24px rgba(0,0,0,.2); text-align: center;
 }
+.notice .link { display: inline-block; min-height: 34px; padding: 6px 2px; vertical-align: middle; }

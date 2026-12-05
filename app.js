@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 const $ = (sel) => document.querySelector(sel);
 const BUY_LABEL = { yes: 'Kupię znowu', maybe: 'Może', no: 'Nie kupię' };
 const SOURCE_NAME = {
@@ -693,6 +693,7 @@ $('#edit-form').addEventListener('submit', async (e) => {
 
   $('#btn-save').disabled = true;
   const now = new Date().toISOString();
+  let savedWithoutPhoto = false;
   try {
     let image = imageBlob(editing);
     if (newPhoto) image = newPhoto;
@@ -715,7 +716,7 @@ $('#edit-form').addEventListener('submit', async (e) => {
       // awaryjnie: zapisz chociaż ocenę, bez zdjęcia
       if (!item.imageBuf) throw err;
       await DB.put({ ...item, imageBuf: null, imageType: null });
-      toast('Zapisano ocenę, ale bez zdjęcia.');
+      savedWithoutPhoto = true;
     }
   } catch (err) {
     $('#btn-save').disabled = false;
@@ -724,7 +725,7 @@ $('#edit-form').addEventListener('submit', async (e) => {
   }
   askPersistentStorage();
   await loadItems();
-  toast(isNewItem ? 'Zapisano ocenę ✓' : 'Zaktualizowano ✓');
+  toast(savedWithoutPhoto ? 'Zapisano ocenę, ale bez zdjęcia.' : isNewItem ? 'Zapisano ocenę ✓' : 'Zaktualizowano ✓');
   goBack();
   renderList();
 });

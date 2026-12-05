@@ -1,6 +1,6 @@
 // Service worker: dzięki niemu aplikacja otwiera się bez internetu.
 // Po każdej zmianie plików aplikacji zwiększ numer wersji poniżej.
-const CACHE = 'rater-v1.2.0';
+const CACHE = 'rater-v1.2.1';
 const SHELL = [
   './',
   './index.html',
