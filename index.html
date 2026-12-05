@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Rater</title>
   <meta name="description" content="Oceniaj produkty i pamiętaj, które były dobre.">
-  <meta name="theme-color" content="#2e7d5b">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Rater">
@@ -19,10 +20,13 @@
 
 <!-- ===== Lista ocen ===== -->
 <section id="view-list" class="view active">
-  <header class="bar">
+  <header class="bar large">
+    <div class="bar-actions">
+      <button class="nav-btn" id="btn-backup" aria-label="Kopia zapasowa">Kopia</button>
+      <span class="spacer"></span>
+      <button class="nav-btn plus" id="btn-add" aria-label="Dodaj produkt bez kodu">＋</button>
+    </div>
     <h1>Moje oceny</h1>
-    <button class="icon-btn" id="btn-add" aria-label="Dodaj produkt bez kodu" title="Dodaj bez kodu">＋</button>
-    <button class="icon-btn" id="btn-backup" aria-label="Kopia zapasowa" title="Kopia zapasowa">⤓</button>
   </header>
   <div class="content">
     <div id="backup-reminder" class="notice warn hidden">
@@ -33,7 +37,9 @@
     </div>
     <div class="chips" id="chips"></div>
     <div class="sort-row">
-      <label for="sort">Sortuj:</label>
+      <span id="list-count" class="muted"></span>
+      <span class="spacer"></span>
+      <label for="sort">Sortuj</label>
       <select id="sort">
         <option value="newest">Ostatnio oceniane</option>
         <option value="best">Najlepiej oceniane</option>
@@ -51,15 +57,15 @@
     </div>
     <p id="no-results" class="muted center hidden">Nic nie pasuje do wyszukiwania.</p>
   </div>
-  <button class="fab" id="btn-scan"><span class="fab-icon">▦</span> Skanuj</button>
+  <div class="fab-wrap"><button class="fab" id="btn-scan"><span class="fab-icon" aria-hidden="true">▦</span> Skanuj kod</button></div>
 </section>
 
 <!-- ===== Skaner ===== -->
 <section id="view-scan" class="view dark">
   <header class="bar">
-    <button class="icon-btn back" data-back aria-label="Wróć">‹</button>
-    <h1>Zeskanuj produkt</h1>
-    <button class="icon-btn hidden" id="btn-torch" aria-label="Latarka">☀</button>
+    <button class="nav-btn back" data-back>Oceny</button>
+    <h1>Skanuj</h1>
+    <span class="bar-right"><button class="nav-btn hidden" id="btn-torch" aria-label="Latarka">Latarka</button></span>
   </header>
   <div class="scanner">
     <video id="video" playsinline muted autoplay></video>
@@ -75,15 +81,15 @@
 <!-- ===== Ocena produktu ===== -->
 <section id="view-edit" class="view">
   <header class="bar">
-    <button class="icon-btn back" data-back aria-label="Wróć">‹</button>
+    <button class="nav-btn back" data-back>Oceny</button>
     <h1 id="edit-title">Nowa ocena</h1>
-    <button class="icon-btn hidden" id="btn-delete" aria-label="Usuń">🗑</button>
+    <span class="bar-right"><button class="nav-btn danger hidden" id="btn-delete">Usuń</button></span>
   </header>
   <form class="content form" id="edit-form" novalidate>
     <div id="edit-notice" class="notice hidden"></div>
     <label class="photo" id="photo-label">
       <img id="photo" alt="" class="hidden">
-      <span id="photo-placeholder" class="photo-placeholder">📷<br>Dodaj zdjęcie</span>
+      <span id="photo-placeholder" class="photo-placeholder"><span class="cam" aria-hidden="true"></span>Dodaj zdjęcie</span>
       <input type="file" id="photo-input" accept="image/*" hidden>
     </label>
     <label class="field">Nazwa produktu *
@@ -95,18 +101,20 @@
     </div>
     <p id="f-category" class="muted small hidden"></p>
 
+    <div class="score-card">
     <div class="score-head">
       <h2>Moja ocena</h2>
-      <span class="badge big" id="score-badge">5</span>
+      <span class="score-big"><span class="badge big" id="score-badge">5</span><span class="of10">/10</span></span>
     </div>
     <input type="range" id="f-score" min="1" max="10" step="1" value="5">
     <div class="scale"><span>1</span><span>5</span><span>10</span></div>
+    </div>
 
     <h3>Czy kupiłbyś ponownie?</h3>
     <div class="segmented" id="f-buy">
-      <button type="button" data-v="yes">👍 Kupię znowu</button>
-      <button type="button" data-v="maybe">🤔 Może</button>
-      <button type="button" data-v="no">👎 Nie kupię</button>
+      <button type="button" data-v="yes">Kupię znowu</button>
+      <button type="button" data-v="maybe">Może</button>
+      <button type="button" data-v="no">Nie kupię</button>
     </div>
 
     <label class="field">Notatki
@@ -121,8 +129,9 @@
 <!-- ===== Kopia zapasowa ===== -->
 <section id="view-backup" class="view">
   <header class="bar">
-    <button class="icon-btn back" data-back aria-label="Wróć">‹</button>
+    <button class="nav-btn back" data-back>Oceny</button>
     <h1>Kopia zapasowa</h1>
+    <span class="bar-right"></span>
   </header>
   <div class="content">
     <p>Twoje oceny są zapisane <b>tylko w tym telefonie</b>. Jeśli usuniesz aplikację z ekranu początkowego albo zmienisz telefon, stracisz je, chyba że masz kopię.</p>

@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const $ = (sel) => document.querySelector(sel);
 const BUY_LABEL = { yes: 'Kupię znowu', maybe: 'Może', no: 'Nie kupię' };
 const SOURCE_NAME = {
@@ -280,16 +280,17 @@ function visibleItems() {
 
 function renderChips() {
   const count = (v) => items.filter((i) => i.buyAgain === v).length;
-  const chips = [[null, `Wszystkie (${items.length})`],
-    ['yes', `👍 Kupię znowu (${count('yes')})`],
-    ['maybe', `🤔 Może (${count('maybe')})`],
-    ['no', `👎 Nie kupię (${count('no')})`]];
+  const chips = [[null, 'Wszystkie', items.length],
+    ['yes', 'Kupię', count('yes')],
+    ['maybe', 'Może', count('maybe')],
+    ['no', 'Nie kupię', count('no')]];
   const box = $('#chips');
   box.textContent = '';
-  for (const [v, label] of chips) {
+  for (const [v, label, n] of chips) {
     const b = document.createElement('button');
     b.className = 'chip' + (filter === v ? ' on' : '');
     b.textContent = label;
+    b.setAttribute('aria-label', `${label} (${n})`);
     b.onclick = () => { filter = filter === v ? null : v; renderList(); };
     box.appendChild(b);
   }
@@ -302,6 +303,8 @@ function renderList() {
   ul.textContent = '';
   $('#empty').classList.toggle('hidden', items.length > 0);
   $('#no-results').classList.toggle('hidden', items.length === 0 || list.length > 0);
+  ul.classList.toggle('hidden', list.length === 0);
+  $('#list-count').textContent = list.length ? `${list.length} ${plural(list.length)}` : '';
   for (const item of list) {
     const li = document.createElement('li');
     li.className = 'item';
@@ -335,12 +338,25 @@ function renderList() {
     const badge = document.createElement('span');
     badge.className = `badge ${scoreClass(item.score)}`;
     badge.textContent = item.score;
+    const chevron = document.createElement('span');
+    chevron.className = 'chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    chevron.textContent = '›';
 
-    li.append(thumb, text, badge);
+    const body = document.createElement('div');
+    body.className = 'item-body';
+    body.append(text, badge, chevron);
+    li.append(thumb, body);
     li.onclick = () => openEdit(item, { notice: null });
     ul.appendChild(li);
   }
   updateBackupReminder();
+}
+
+function plural(n) {
+  if (n === 1) return 'produkt';
+  const d = n % 10, dd = n % 100;
+  return d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? 'produkty' : 'produktów';
 }
 
 function placeholderThumb() {
