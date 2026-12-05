@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rater</title>
+  <meta name="description" content="Oceniaj produkty i pamiętaj, które były dobre.">
+  <meta name="theme-color" content="#2e7d5b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rater">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- ===== Lista ocen ===== -->
+<section id="view-list" class="view active">
+  <header class="bar">
+    <h1>Moje oceny</h1>
+    <button class="icon-btn" id="btn-add" aria-label="Dodaj produkt bez kodu" title="Dodaj bez kodu">＋</button>
+    <button class="icon-btn" id="btn-backup" aria-label="Kopia zapasowa" title="Kopia zapasowa">⤓</button>
+  </header>
+  <div class="content">
+    <div id="backup-reminder" class="notice warn hidden">
+      Dawno nie robiłeś kopii zapasowej. <button class="link" id="btn-reminder">Zrób kopię</button>
+    </div>
+    <div class="search">
+      <input id="search" type="search" placeholder="Szukaj: nazwa, marka, notatka…" autocomplete="off">
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="sort-row">
+      <label for="sort">Sortuj:</label>
+      <select id="sort">
+        <option value="newest">Ostatnio oceniane</option>
+        <option value="best">Najlepiej oceniane</option>
+        <option value="worst">Najgorzej oceniane</option>
+        <option value="name">Nazwa A–Z</option>
+      </select>
+    </div>
+    <ul id="list" class="list"></ul>
+    <div id="empty" class="empty hidden">
+      <div class="big-star">★</div>
+      <h2>Zapamiętaj, co Ci smakowało</h2>
+      <p>Zeskanuj kod kreskowy produktu, oceń go i dodaj notatkę. Następnym razem w sklepie od razu zobaczysz, czy warto go kupić.</p>
+      <button class="btn primary" id="btn-empty-scan">Zeskanuj produkt</button>
+      <button class="btn text" id="btn-empty-add">Dodaj produkt bez kodu</button>
+    </div>
+    <p id="no-results" class="muted center hidden">Nic nie pasuje do wyszukiwania.</p>
+  </div>
+  <button class="fab" id="btn-scan"><span class="fab-icon">▦</span> Skanuj</button>
+</section>
+
+<!-- ===== Skaner ===== -->
+<section id="view-scan" class="view dark">
+  <header class="bar">
+    <button class="icon-btn back" data-back aria-label="Wróć">‹</button>
+    <h1>Zeskanuj produkt</h1>
+    <button class="icon-btn hidden" id="btn-torch" aria-label="Latarka">☀</button>
+  </header>
+  <div class="scanner">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="frame"></div>
+    <p class="scan-hint" id="scan-hint">Nakieruj aparat na kod kreskowy</p>
+  </div>
+  <form class="manual" id="manual-form">
+    <input id="manual-code" inputmode="numeric" pattern="[0-9]*" placeholder="…albo wpisz kod ręcznie" autocomplete="off">
+    <button class="btn primary" type="submit">Szukaj</button>
+  </form>
+</section>
+
+<!-- ===== Ocena produktu ===== -->
+<section id="view-edit" class="view">
+  <header class="bar">
+    <button class="icon-btn back" data-back aria-label="Wróć">‹</button>
+    <h1 id="edit-title">Nowa ocena</h1>
+    <button class="icon-btn hidden" id="btn-delete" aria-label="Usuń">🗑</button>
+  </header>
+  <form class="content form" id="edit-form" novalidate>
+    <div id="edit-notice" class="notice hidden"></div>
+    <label class="photo" id="photo-label">
+      <img id="photo" alt="" class="hidden">
+      <span id="photo-placeholder" class="photo-placeholder">📷<br>Dodaj zdjęcie</span>
+      <input type="file" id="photo-input" accept="image/*" hidden>
+    </label>
+    <label class="field">Nazwa produktu *
+      <input id="f-name" autocomplete="off" autocapitalize="sentences" required>
+    </label>
+    <div class="row">
+      <label class="field">Marka <input id="f-brand" autocomplete="off"></label>
+      <label class="field">Kod kreskowy <input id="f-barcode" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <p id="f-category" class="muted small hidden"></p>
+
+    <div class="score-head">
+      <h2>Moja ocena</h2>
+      <span class="badge big" id="score-badge">5</span>
+    </div>
+    <input type="range" id="f-score" min="1" max="10" step="1" value="5">
+    <div class="scale"><span>1</span><span>5</span><span>10</span></div>
+
+    <h3>Czy kupiłbyś ponownie?</h3>
+    <div class="segmented" id="f-buy">
+      <button type="button" data-v="yes">👍 Kupię znowu</button>
+      <button type="button" data-v="maybe">🤔 Może</button>
+      <button type="button" data-v="no">👎 Nie kupię</button>
+    </div>
+
+    <label class="field">Notatki
+      <textarea id="f-comment" rows="3" placeholder="np. za słodkie, świetne na zimno, lepsze od…"></textarea>
+    </label>
+    <button class="btn primary wide" type="submit" id="btn-save">Zapisz ocenę</button>
+    <p id="f-source" class="muted small center hidden"></p>
+    <p id="f-dates" class="muted small center hidden"></p>
+  </form>
+</section>
+
+<!-- ===== Kopia zapasowa ===== -->
+<section id="view-backup" class="view">
+  <header class="bar">
+    <button class="icon-btn back" data-back aria-label="Wróć">‹</button>
+    <h1>Kopia zapasowa</h1>
+  </header>
+  <div class="content">
+    <p>Twoje oceny są zapisane <b>tylko w tym telefonie</b>. Jeśli usuniesz aplikację z ekranu początkowego albo zmienisz telefon, stracisz je, chyba że masz kopię.</p>
+    <p>Kopia to jeden plik ze wszystkimi produktami, ocenami i zdjęciami. Najlepiej zapisz go w <b>Plikach → iCloud Drive</b>.</p>
+    <p class="muted" id="backup-info"></p>
+    <button class="btn primary wide" id="btn-export">Utwórz kopię</button>
+    <label class="btn outline wide">
+      Wczytaj kopię z pliku
+      <input type="file" id="import-input" accept=".json,application/json" hidden>
+    </label>
+    <p class="muted small">Wczytanie kopii nie kasuje obecnych ocen, tylko je łączy. Gdy ten sam produkt jest w obu miejscach, zostaje nowsza ocena.</p>
+    <hr>
+    <p class="muted small">Dane produktów: Open Food Facts, Open Beauty Facts, Open Products Facts (licencja ODbL). Skaner: ZXing (Apache 2.0).</p>
+    <p class="muted small" id="app-version"></p>
+  </div>
+</section>
+
+<div id="loading" class="overlay hidden"><div class="spinner"></div><p id="loading-text">Szukam produktu…</p></div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="zxing.min.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
