@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const $ = (sel) => document.querySelector(sel);
 const BUY_LABEL = { yes: 'Kupię znowu', maybe: 'Może', no: 'Nie kupię' };
 const SOURCE_NAME = {
@@ -83,6 +83,44 @@ async function dataUrlToBlob(url) {
   return (await fetch(url)).blob();
 }
 
+function blobToArrayBuffer(blob) {
+  if (blob.arrayBuffer) return blob.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+    r.readAsArrayBuffer(blob);
+  });
+}
+
+/* Zdjęcia trzymamy w bazie jako surowe bajty (ArrayBuffer), a nie Blob:
+   Safari na iPhonie nie zawsze potrafi zapisać Blob w IndexedDB. */
+function imageBlob(item) {
+  if (!item) return null;
+  if (item.imageBuf instanceof ArrayBuffer && item.imageBuf.byteLength) {
+    return new Blob([item.imageBuf], { type: item.imageType || 'image/jpeg' });
+  }
+  if (typeof Blob !== 'undefined' && item.image instanceof Blob) return item.image; // starsze wersje
+  return null;
+}
+
+async function withImage(item, blob) {
+  const out = { ...item };
+  delete out.image;
+  if (blob) {
+    out.imageBuf = await blobToArrayBuffer(blob);
+    out.imageType = blob.type || 'image/jpeg';
+  } else {
+    out.imageBuf = null;
+    out.imageType = null;
+  }
+  return out;
+}
+
+function errText(err) {
+  return (err && (err.message || err.name)) || 'nieznany błąd';
+}
+
 /** Zmniejsza zdjęcie do max 1000 px i zapisuje jako JPEG (oszczędza miejsce). */
 function resizeImage(file, max = 1000) {
   return new Promise((resolve, reject) => {
@@ -127,7 +165,7 @@ const DB = {
       const tx = DB.db.transaction('items', mode);
       const r = fn(tx.objectStore('items'));
       tx.oncomplete = () => resolve(r && r.result);
-      tx.onerror = () => reject(tx.error);
+      tx.onerror = () => reject(tx.error || new Error('Błąd bazy danych'));
       tx.onabort = () => reject(tx.error || new Error('Zapis przerwany (może brak miejsca?)'));
     });
   },
@@ -245,14 +283,17 @@ let filter = null; // null | 'yes' | 'maybe' | 'no'
 const thumbUrls = new Map(); // id → objectURL zdjęcia
 
 function thumbFor(item) {
-  if (item.image instanceof Blob) {
-    const cached = thumbUrls.get(item.id);
-    if (cached && cached.blob === item.image) return cached.url;
-    if (cached) URL.revokeObjectURL(cached.url);
-    const url = URL.createObjectURL(item.image);
-    thumbUrls.set(item.id, { blob: item.image, url });
+  const key = `${item.updatedAt}`;
+  const cached = thumbUrls.get(item.id);
+  if (cached && cached.key === key) return cached.url;
+  if (cached && cached.url) URL.revokeObjectURL(cached.url);
+  const blob = imageBlob(item);
+  if (blob) {
+    const url = URL.createObjectURL(blob);
+    thumbUrls.set(item.id, { key, url });
     return url;
   }
+  thumbUrls.delete(item.id);
   return item.imageUrl || null;
 }
 
@@ -537,7 +578,7 @@ async function handleCode(code) {
   loading(true);
   const result = await lookupProduct(code);
   loading(false);
-  const base = { id: newId(), barcode: code, name: '', brand: null, category: null, imageUrl: null, image: null, source: 'manual' };
+  const base = { id: newId(), barcode: code, name: '', brand: null, category: null, imageUrl: null, source: 'manual' };
   const item = result.product ? { ...base, ...result.product } : base;
   const notice = {
     found: item.name ? null : 'Znaleziono produkt, ale bez nazwy — uzupełnij ją.',
@@ -585,7 +626,7 @@ function openEdit(item, { isNew = false, notice = null, replace = false } = {}) 
   const dates = $('#f-dates');
   dates.textContent = item.createdAt ? `Pierwsza ocena: ${formatDate(item.createdAt)}` : '';
   dates.classList.toggle('hidden', !item.createdAt);
-  showPhoto(item.image instanceof Blob ? item.image : null, item.imageUrl);
+  showPhoto(imageBlob(item), item.imageUrl);
   $('#btn-save').disabled = false;
 
   if (replace && currentView === 'scan') {
@@ -635,7 +676,7 @@ $('#photo-input').addEventListener('change', async (e) => {
     newPhoto = await resizeImage(file);
     showPhoto(newPhoto, null);
   } catch (err) {
-    toast(err.message);
+    toast(errText(err));
   }
 });
 
@@ -652,27 +693,33 @@ $('#edit-form').addEventListener('submit', async (e) => {
 
   $('#btn-save').disabled = true;
   const now = new Date().toISOString();
-  let image = editing.image instanceof Blob ? editing.image : null;
-  if (newPhoto) image = newPhoto;
-  else if (!image && editing.imageUrl) image = await downloadImage(editing.imageUrl);
+  try {
+    let image = imageBlob(editing);
+    if (newPhoto) image = newPhoto;
+    else if (!image && editing.imageUrl) image = await downloadImage(editing.imageUrl);
 
-  const item = {
-    ...editing,
+    const item = await withImage({
+      ...editing,
     name,
     brand: $('#f-brand').value.trim() || null,
-    barcode: barcode || null,
-    image,
-    score: Number($('#f-score').value),
-    buyAgain,
-    comment: $('#f-comment').value.trim(),
-    createdAt: editing.createdAt || now,
-    updatedAt: now,
-  };
-  try {
-    await DB.put(item);
+      barcode: barcode || null,
+      score: Number($('#f-score').value),
+      buyAgain,
+      comment: $('#f-comment').value.trim(),
+      createdAt: editing.createdAt || now,
+      updatedAt: now,
+    }, image);
+    try {
+      await DB.put(item);
+    } catch (err) {
+      // awaryjnie: zapisz chociaż ocenę, bez zdjęcia
+      if (!item.imageBuf) throw err;
+      await DB.put({ ...item, imageBuf: null, imageType: null });
+      toast('Zapisano ocenę, ale bez zdjęcia.');
+    }
   } catch (err) {
     $('#btn-save').disabled = false;
-    toast(`Nie udało się zapisać: ${err.message || err}`);
+    toast(`Nie udało się zapisać: ${errText(err)}`);
     return;
   }
   askPersistentStorage();
@@ -692,7 +739,7 @@ $('#btn-delete').addEventListener('click', async () => {
 });
 
 function openManual() {
-  openEdit({ id: newId(), barcode: null, name: '', brand: null, category: null, imageUrl: null, image: null, source: 'manual' },
+  openEdit({ id: newId(), barcode: null, name: '', brand: null, category: null, imageUrl: null, source: 'manual' },
     { isNew: true });
 }
 
@@ -728,8 +775,12 @@ async function exportBackup() {
     const all = await DB.all();
     const out = [];
     for (const i of all) {
-      const copy = { ...i, image: null };
-      if (i.image instanceof Blob) copy.imageData = await blobToDataUrl(i.image);
+      const copy = { ...i };
+      delete copy.image;
+      delete copy.imageBuf;
+      delete copy.imageType;
+      const blob = imageBlob(i);
+      if (blob) copy.imageData = await blobToDataUrl(blob);
       out.push(copy);
     }
     const json = JSON.stringify({ format: 'rater-web-backup', version: 1, exportedAt: new Date().toISOString(), items: out });
@@ -759,7 +810,7 @@ async function exportBackup() {
     toast('Kopia gotowa ✓');
     openBackupInfoRefresh();
   } catch (err) {
-    toast(`Nie udało się utworzyć kopii: ${err.message || err}`);
+    toast(`Nie udało się utworzyć kopii: ${errText(err)}`);
   } finally {
     btn.disabled = false;
   }
@@ -789,18 +840,19 @@ async function importBackup(file) {
       // ten sam kod mógł zostać dodany osobno na dwóch telefonach
       if (!current && incoming.barcode) current = await DB.byBarcode(incoming.barcode);
       if (current && (current.updatedAt || '') >= (incoming.updatedAt || '')) continue;
-      let image = current && current.image instanceof Blob ? current.image : null;
+      let image = imageBlob(current);
       if (imageData) { try { image = await dataUrlToBlob(imageData); } catch (_) {} }
-      await DB.put({
+      await DB.put(await withImage({
         ...incoming,
         id: current ? current.id : incoming.id,
         createdAt: current ? current.createdAt : incoming.createdAt,
         score: Math.max(1, Math.min(10, Number(incoming.score) || 5)),
         buyAgain: ['yes', 'maybe', 'no'].includes(incoming.buyAgain) ? incoming.buyAgain : 'maybe',
-        image,
-      });
+      }, image));
       changed++;
     }
+  } catch (err) {
+    toast(`Nie udało się wczytać kopii: ${errText(err)}`);
   } finally {
     loading(false);
   }
